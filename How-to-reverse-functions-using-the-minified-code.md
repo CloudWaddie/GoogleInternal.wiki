@@ -30,3 +30,5 @@ _.Mba is the backing-array normalizer and metadata initializer in Google’s Jav
 Whenever a Protobuf message is created—either as a fresh message (new Message()) or deserialized from incoming JSON—_.Mba sets up the underlying JavaScript array, validates its internal state, unpacks extension objects, and attaches bitmask flags under a hidden symbol (_.Na).
 
 ### But what is a backing array?
+In normal JS, objects are stored as key value pairs. In Google's protobuf implementation (jspb - https://github.com/protocolbuffers/protobuf-javascript) they do it is a flat array, where each index is the value corresponding to the same key at that index. So let's look at those args:
+a = Array | null
