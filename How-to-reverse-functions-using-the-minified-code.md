@@ -31,4 +31,67 @@ Whenever a Protobuf message is created—either as a fresh message (new Message(
 
 ### But what is a backing array?
 In normal JS, objects are stored as key value pairs. In Google's protobuf implementation (jspb - https://github.com/protocolbuffers/protobuf-javascript) they do it is a flat array, where each index is the value corresponding to the same key at that index. So let's look at those args:
-a = Array | null
+a = Takes the raw array, if null, a new array is being created
+b = The split point. Field tags below b are stored directly as array slots; field tags above b are stored in an overflow/extension dictionary object.
+c = Message ID / Header: An optional type identifier placed at a[0] (used in some polymorphic message formats). String or number.
+d = A number. Initial state bit flags to merge (e.g., 2048 passed from _.k's constructor).
+
+If we are creating a new message:
+Sets default state flags e = 32.
+If a message header c is required:
+    Sets a = [c] (index 0 is reserved for the type tag).Flips bit 128 (0x80) to mark that index 0 is occupied by a message ID.
+If a pivot b is specified, it packs b into bits 14–23 of the bitmask:
+    1023 is 10 bits (0x3FF), meaning pivots can be up to $1023$.-16760833 is ~(1023 << 14) to clear old pivot bits before setting new ones.
+
+If it is an existing array:
+Throws Error("E") if a is not an Array.
+
+Reads existing flags from a[_.Na].
+
+Throws Error("F") if the array is locked/owned (1 & e).
+
+Throws Error("G") if the array has been marked destroyed/detached (256 & e).
+
+If bit 64 is already set (e & 64), the array was already initialized, so it updates flags and returns immediately.
+
+Throws Error("H") if a message header c was expected at a[0] but didn't match.
+
+In Google's compact wire format, sparse high-tag fields or unknown extension fields are grouped into a plain dictionary object { "105": val, "200": val2 } placed as the very last element in the array.
+
+It inspects the last element. If it's a plain object {}:
+
+        It loops through keys (for (var p in t)).
+
+        Any field tag smaller than the pivot g is migrated out of the object and into a direct array slot: c[f + b] = t[p]; delete t[p];.
+
+        Throws Error("J") if the pivot index exceeds 1024.
+
+        Recomputes and packs the pivot into bits 14–23.
+
+Pivot Calculation for Standard Arrays:
+
+    If there's no trailing object, it computes the pivot based on the length of the array (Math.max(b, ...)).
+
+    Throws Error("K") if the calculated pivot exceeds 1024.
+
+
+To be honest, lots of this isn't needed to know but I've added it just in case. You really can skip knowing it.
+
+Bit | Hex | Meaning
+-- | -- | --
+1 | 0x01 | Read-only / Immutable lock.
+32 | 0x20 | Base initialized flag for new arrays.
+64 | 0x40 | Array has been processed and normalized by _.Mba.
+128 | 0x80 | Header flag: array has a message ID at a[0].
+256 | 0x100 | Detached / Invalid state.
+2048 | 0x800 | JSPB validation/tracking mode flag (passed as d).
+14–23 | (tag << 14) | 10-bit integer storing the pivot index (0–1023).
+
+
+So let's look at that and I'll provide some pseudo-code.
+
+<img width="410" height="145" alt="image" src="https://github.com/user-attachments/assets/1ff8176f-1fa1-4f40-8fd2-a35be791776e" />
+
+We can see the request schema.
+
+ypa is like a presence checker.. It uses _.ji which is hasSubMessage. hasSubMessage takes this, the field you want (e.g. ClientContext) and its id. 
